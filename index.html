@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#4f46b8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+<title>まんが発売日帖</title>
+<meta name="claude:search" content="漫画の新刊発売日と所持巻数を管理するアプリ。買い忘れリスト、今月の新刊代、月別表示、カレンダー書き出し、ダークモードに対応。新刊管理、蔵書管理。">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* layout: sticky glass header, summary, pill filters, one column of spine-edged cards, floating add button */
+:root{--bg:#f8f5ef;--card:#fff;--fg:#252a3d;--sub:#667085;--line:#e6e1d8;--indigo:#4f46b8;--coral:#c9405a;--mint:#0f7a5c;--mintbg:#d5f3e8;--coralbg:#ffe1e5;--indigobg:#e8e6fb;--on:#fff;--glass:rgba(248,245,239,.82);--shadow:0 4px 16px rgba(50,40,90,.08);--font:"Zen Kaku Gothic New",system-ui,sans-serif;--disp:"Zen Maru Gothic",var(--font);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15172a;--card:#1f2238;--fg:#eceefa;--sub:#a3a8c3;--line:#333752;--indigo:#a5a0ff;--coral:#ff8fa0;--mint:#6fdcb8;--mintbg:#143d33;--coralbg:#4a2230;--indigobg:#2d2b59;--on:#15172a;--glass:rgba(21,23,42,.82);--shadow:0 4px 16px rgba(0,0,0,.3);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#15172a;--card:#1f2238;--fg:#eceefa;--sub:#a3a8c3;--line:#333752;--indigo:#a5a0ff;--coral:#ff8fa0;--mint:#6fdcb8;--mintbg:#143d33;--coralbg:#4a2230;--indigobg:#2d2b59;--on:#15172a;--glass:rgba(21,23,42,.82);--shadow:0 4px 16px rgba(0,0,0,.3);color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:15px;line-height:1.6;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 100px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+.wrap{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);display:flex;align-items:center;gap:8px;padding:10px 0}
+h1{font-family:var(--disp);font-size:20px;margin:0;flex:1;color:var(--indigo)}
+h2{font-family:var(--disp);font-size:16px;margin:8px 0 0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 14px;min-height:38px}
+button.primary{background:var(--indigo);color:var(--on);border-color:var(--indigo);font-weight:700}
+button.buy{background:var(--coral);color:var(--on);border-color:var(--coral);font-weight:700}
+:focus-visible{outline:3px solid var(--indigo);outline-offset:2px}
+input,select,textarea{width:100%;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:16px}
+label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--sub);min-width:0}
+label.check{flex-direction:row;align-items:center;gap:8px}label.check input{width:20px;height:20px}
+.box{background:var(--card);border-radius:14px;padding:14px;box-shadow:var(--shadow)}
+.banner{background:var(--coralbg);color:var(--fg);border:0;border-radius:14px;text-align:left;width:100%;font-weight:700}
+.meter{height:10px;background:var(--indigobg);border-radius:9px;overflow:hidden}.meter i{display:block;height:100%;background:var(--mint)}
+.money{font-family:var(--disp);font-size:24px;font-variant-numeric:tabular-nums}
+.sub{color:var(--sub);font-size:13px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:2px 0}.tabs button{white-space:nowrap;flex:none}
+.tabs button[aria-pressed="true"]{background:var(--indigo);color:var(--on);border-color:var(--indigo)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>.grow{flex:1;min-width:0}
+.card{display:flex;background:var(--card);border-radius:14px;overflow:hidden;box-shadow:var(--shadow)}
+.spine{width:12px;flex:none}
+.card .body{flex:1;min-width:0;padding:12px;display:flex;flex-direction:column;gap:7px}
+.card.fin{filter:grayscale(.85);opacity:.75}
+.head{display:flex;gap:10px}.head img{width:52px;height:74px;object-fit:cover;border-radius:6px;flex:none}
+.title{font-family:var(--disp);font-weight:700;font-size:16px;line-height:1.4;overflow-wrap:anywhere}
+.badge{display:inline-block;border-radius:999px;padding:0 9px;font-size:12px;font-weight:700;margin-right:4px}
+.soon,.today{background:var(--coralbg);color:var(--coral)}.out{background:var(--mintbg);color:var(--mint)}.later{background:var(--indigobg);color:var(--indigo)}.done{background:var(--line);color:var(--sub)}
+.step{display:flex;align-items:center;gap:8px}.step b{min-width:4.5em;text-align:center;font-variant-numeric:tabular-nums}.step button{width:38px;padding:0}
+.fab{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));box-shadow:var(--shadow);padding:12px 20px}
+dialog{width:min(560px,calc(100% - 24px));max-height:90vh;border:0;border-radius:18px;background:var(--bg);color:var(--fg);padding:16px}
+dialog::backdrop{background:rgba(10,10,30,.55)}
+dialog form,dialog .col{display:flex;flex-direction:column;gap:10px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hit{display:flex;gap:10px;text-align:left;border-radius:12px;width:100%}.hit img{width:40px;height:58px;object-fit:cover}
+video{width:100%;border-radius:12px;background:#000}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(76px + env(safe-area-inset-bottom,0px));margin:auto;max-width:420px;background:var(--fg);color:var(--bg);border-radius:12px;padding:10px 14px;text-align:center;z-index:20}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700&family=Zen+Maru+Gothic:wght@700&display=swap">
+</head>
+<body>
+<div class="wrap">
+<header><h1>まんが発売日帖</h1><button id="theme" aria-label="ダークモード切り替え">◐</button><button id="menu">設定</button></header>
+<div id="preview" class="box sub" hidden>これはお試し版です。本の検索（API）、カメラ読み取り、ファイル保存は使えません。GitHub Pagesに公開すると使えるようになります。</div>
+<div id="sample" class="box row" hidden><span class="grow sub">表示中の作品は架空のサンプルです。</span><button id="clearSample">サンプルを消す</button></div>
+<button id="banner" class="banner" hidden></button>
+<section class="box"><div class="sub" id="monthLabel"></div><div class="row"><span class="money grow" id="total"></span><span class="sub" id="budgetText"></span></div><div class="meter"><i id="bar"></i></div></section>
+<div class="tabs" id="views"></div>
+<div class="tabs" id="filters"></div>
+<div class="row"><input class="grow" id="q" type="search" placeholder="タイトルで検索" aria-label="タイトルで検索"><select id="sort" aria-label="並べ替え" style="width:auto"><option value="date">発売日が近い順</option><option value="kana">あいうえお順</option><option value="pub">出版社別</option></select></div>
+<main id="list" class="wrap"></main>
+</div>
+<button class="primary fab" id="add">＋ 作品を追加</button>
+<div id="toast" role="status" hidden></div>
+
+<dialog id="edit"><div class="col">
+<div class="row"><h2 class="grow" id="editTitle">作品を追加</h2><button type="button" data-close>閉じる</button></div>
+<div class="row"><input class="grow" id="term" placeholder="タイトル または ISBN" aria-label="タイトルまたはISBN"><button type="button" class="primary" id="search">検索</button></div>
+<div class="row"><button type="button" id="scan">バーコードを読み取る</button></div>
+<video id="video" playsinline muted hidden></video>
+<div id="hits" class="col"></div>
+<form id="form">
+<label>タイトル（巻数は除く）<input id="f_title" required></label>
+<label>よみがな（あいうえお順に使用）<input id="f_kana"></label>
+<div class="two"><label>著者<input id="f_author"></label><label>出版社<input id="f_publisher"></label>
+<label>持っている巻数<input id="f_owned" type="number" min="0" inputmode="numeric" value="0"></label><label>新刊の巻数<input id="f_latest" type="number" min="0" inputmode="numeric" value="1"></label>
+<label>新刊の発売日<input id="f_date" type="date"></label><label>定価（税込・円）<input id="f_price" type="number" min="0" inputmode="numeric"></label></div>
+<label>通知タイミング（カレンダーに反映）<select id="f_notify"><option value="7">7日前（予約用）</option><option value="1">前日</option><option value="0" selected>当日</option><option value="off">OFF</option></select></label>
+<label class="check"><input type="checkbox" id="f_approx">発売日は「上旬・頃」などの目安</label>
+<label class="check"><input type="checkbox" id="f_want">気になる（まだ集めていない）</label>
+<label class="check"><input type="checkbox" id="f_done">シリーズ完結</label>
+<div class="row"><button class="primary grow">保存する</button><button type="button" id="del">削除</button></div>
+</form></div></dialog>
+
+<dialog id="settings"><div class="col">
+<div class="row"><h2 class="grow">設定</h2><button type="button" data-close>閉じる</button></div>
+<label>月の予算（円）<input id="s_budget" type="number" min="0" inputmode="numeric"></label>
+<h2>楽天ブックスAPI</h2>
+<div class="sub">キーはこの端末だけに保存され、バックアップには含まれません。</div>
+<label>アプリケーションID<input id="s_app" autocomplete="off"></label>
+<label>アクセスキー<input id="s_key" type="password" autocomplete="off"></label>
+<button type="button" id="refresh">全作品の新刊情報を更新する</button>
+<h2>カレンダー</h2>
+<button type="button" id="ics">発売予定を書き出す（.ics）</button>
+<h2>バックアップ</h2>
+<div class="row"><button type="button" id="export">書き出す（JSON）</button><button type="button" id="importBtn">読み込む</button><input id="import" type="file" accept=".json,application/json" hidden></div>
+<textarea id="dump" rows="5" hidden aria-label="書き出し内容"></textarea>
+</div></dialog>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const PREVIEW=/claude|anthropic/.test(location.hostname)||window.__preview===true;
+const KEY='manga-cho-v1';
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const today=()=>ymd(new Date());
+const addDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
+const days=s=>Math.round((Date.parse(s)-Date.parse(today()))/864e5);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const num=v=>Math.max(0,Math.floor(Number(v))||0);
+function clean(x){return{id:typeof x.id==='string'&&/^\w+$/.test(x.id)?x.id:uid(),title:String(x.title||'無題'),kana:String(x.kana||''),author:String(x.author||''),publisher:String(x.publisher||''),owned:num(x.owned),latest:num(x.latest),date:/^\d{4}-\d\d-\d\d$/.test(x.date)?x.date:'',approx:!!x.approx,price:num(x.price),notify:['7','1','0','off'].includes(x.notify)?x.notify:'0',want:!!x.want,done:!!x.done,cover:/^https:\/\//.test(x.cover)?x.cover:'',isbn:String(x.isbn||''),sample:!!x.sample}}
+function samples(){return[
+['星屑ベーカリー',6,7,0,528,'青空コミックス'],['放課後ロボット部',3,4,5,594,'ひばり書房'],['雨の日の魔法店',2,3,-6,770,'月舟社'],['灯台守と猫',8,8,-20,682,'青空コミックス']
+].map((s,i)=>clean({title:s[0],owned:s[1],latest:s[2],date:addDays(s[3]),price:s[4],publisher:s[5],done:i===3,sample:true}))}
+let state={items:null,budget:5000,theme:'',app:'',key:''};
+let canSave=true;
+try{const raw=localStorage.getItem(KEY);if(raw)Object.assign(state,JSON.parse(raw))}catch(e){canSave=false}
+state.items=Array.isArray(state.items)?state.items.map(clean):samples();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state));canSave=true}catch(e){canSave=false;toast('この端末に保存できませんでした。バックアップを書き出してください。')}}
+let view='list',filter='all',editing=null,draft={},timer;
+function toast(m){const t=$('toast');t.textContent=m;(document.querySelector('dialog[open]')||document.body).appendChild(t);t.hidden=false;clearTimeout(timer);timer=setTimeout(()=>t.hidden=true,4000)}
+const released=x=>x.date&&days(x.date)<=0;
+const forgot=x=>!x.want&&released(x)&&x.owned<x.latest;
+const soon=x=>x.date&&days(x.date)>0&&days(x.date)<=14;
+function status(x){if(!x.date)return['later','発売日未定'];const d=days(x.date);if(d===0)return['today','本日発売'];if(d<0)return['out','発売済み'];return d<=14?['soon','もうすぐ発売']:['later','発売予定']}
+function dateText(x){if(!x.date)return'発売日未定';const[y,m,d]=x.date.split('-').map(Number);let t=`${y}年${m}月`+(x.approx?(d<11?'上旬':d<21?'中旬':'下旬')+'頃':`${d}日`);const n=days(x.date);if(n>0&&!x.approx)t+=`（あと${n}日）`;return t}
+const hue=s=>[...s].reduce((a,c)=>(a*31+c.codePointAt(0))%360,7);
+function card(x){const[c,l]=status(x),id=x.id;
+return`<article class="card ${x.done&&!forgot(x)?'fin':''}" data-id="${id}"><div class="spine" style="background:hsl(${hue(x.title)} 60% 62%)"></div><div class="body">
+<div class="head">${x.cover?`<img src="${esc(x.cover)}" alt="">`:''}<div style="min-width:0"><span class="badge ${c}">${l}</span>${x.done?'<span class="badge done">完結</span>':''}${x.want?'<span class="badge later">気になる</span>':''}<div class="title">${esc(x.title)}${x.latest?` ${x.latest}巻`:''}</div><div class="sub">${dateText(x)}${x.price?`・${x.price.toLocaleString()}円`:''}${x.publisher?`・${esc(x.publisher)}`:''}</div></div></div>
+<div class="row"><div class="step grow"><button data-act="minus" aria-label="所持巻数を減らす">−</button><b>所持 ${x.owned}巻</b><button data-act="plus" aria-label="所持巻数を増やす">＋</button></div>${released(x)&&x.owned<x.latest?'<button class="buy" data-act="buy">買った！</button>':''}<button data-act="edit">編集</button></div></div></article>`}
+function sorted(a){const s=$('sort').value,k=x=>x.kana||x.title;
+const rank=x=>!x.date?3e5:days(x.date)>=0?days(x.date):1e5-days(x.date);
+return a.sort((p,q)=>(p.done-q.done)||(s==='kana'?k(p).localeCompare(k(q),'ja'):s==='pub'?p.publisher.localeCompare(q.publisher,'ja')||k(p).localeCompare(k(q),'ja'):rank(p)-rank(q)))}
+function pills(el,defs,cur,set){el.innerHTML=defs.map(([v,l])=>`<button aria-pressed="${v===cur}" data-v="${v}">${l}</button>`).join('');el.onclick=e=>{const b=e.target.closest('button');if(b){set(b.dataset.v);render()}}}
+function render(){
+if(state.theme)document.documentElement.dataset.theme=state.theme;
+const all=state.items,month=today().slice(0,7);
+pills($('views'),[['list','一覧'],['month','月別']],view,v=>view=v);
+pills($('filters'),[['all','すべて'],['soon','もうすぐ発売'],['out','発売済み'],['forgot',`買い忘れ ${all.filter(forgot).length}`],['want','気になる']],filter,v=>filter=v);
+const n=all.filter(soon).length+all.filter(x=>x.date===today()).length;$('banner').hidden=!n;$('banner').textContent=`14日以内の新刊が${n}件あります（タップで表示）`;
+const sum=all.filter(x=>!x.want&&x.date.startsWith(month)).reduce((a,x)=>a+x.price,0);
+$('monthLabel').textContent=`${+month.slice(5)}月の新刊代`;$('total').textContent=`${sum.toLocaleString()}円`;
+$('budgetText').textContent=state.budget?(sum>state.budget?`予算を${(sum-state.budget).toLocaleString()}円超過`:`予算まで${(state.budget-sum).toLocaleString()}円`):'予算未設定';
+$('bar').style.width=(state.budget?Math.min(100,sum/state.budget*100):0)+'%';$('bar').style.background=state.budget&&sum>state.budget?'var(--coral)':'var(--mint)';
+$('sample').hidden=!all.some(x=>x.sample);
+const q=$('q').value.trim().toLowerCase();
+const f={all:()=>true,near:x=>soon(x)||x.date===today(),soon,out:released,forgot,want:x=>x.want}[filter];
+const a=sorted(all.filter(x=>f(x)&&(x.title+x.kana).toLowerCase().includes(q)));
+let html='';
+if(!a.length)html=`<div class="box sub">${all.length?'条件に合う作品はありません。':'「＋ 作品を追加」から最初の1冊を登録しましょう。'}</div>`;
+else if(view==='month'){const g={};a.forEach(x=>(g[x.date.slice(0,7)]??=[]).push(x));Object.keys(g).sort().forEach(m=>{html+=`<h2>${m?`${m.slice(0,4)}年${+m.slice(5)}月`:'発売日未定'}</h2>`+g[m].map(card).join('')})}
+else html=a.map(card).join('');
+$('list').innerHTML=html}
+$('list').onclick=e=>{const b=e.target.closest('[data-act]');if(!b)return;const x=state.items.find(i=>i.id===b.closest('[data-id]').dataset.id),a=b.dataset.act;
+if(a==='edit')return openEdit(x);
+if(a==='minus')x.owned=num(x.owned-1);else{x.owned++;if(a==='buy'){x.want=false;toast(`「${x.title}」を所持${x.owned}巻にしました`)}}
+save();render()};
+$('banner').onclick=()=>{filter='near';view='list';render()};
+$('q').oninput=$('sort').onchange=render;
+$('clearSample').onclick=()=>{state.items=state.items.filter(x=>!x.sample);save();render()};
+$('theme').onclick=()=>{const dark=state.theme?state.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches;state.theme=dark?'light':'dark';save();render()};
+const F=['title','kana','author','publisher','owned','latest','date','price','notify'],C=['approx','want','done'];
+function fill(x){F.forEach(k=>$('f_'+k).value=x[k]??'');C.forEach(k=>$('f_'+k).checked=!!x[k])}
+function openEdit(x){editing=x?x.id:null;draft=x?{...x}:{owned:0,latest:1,notify:'0'};$('editTitle').textContent=x?'作品を編集':'作品を追加';$('del').hidden=!x;$('del').textContent='削除';$('hits').innerHTML='';$('term').value='';fill(draft);$('edit').showModal()}
+$('add').onclick=()=>openEdit(null);
+$('form').onsubmit=e=>{e.preventDefault();F.forEach(k=>draft[k]=$('f_'+k).value.trim());C.forEach(k=>draft[k]=$('f_'+k).checked);draft.sample=false;
+const x=clean(draft);if(editing)state.items=state.items.map(i=>i.id===editing?{...x,id:editing}:i);else state.items.push(x);
+save();$('edit').close();render();if(canSave)toast('保存しました')};
+$('del').onclick=()=>{if($('del').textContent==='削除'){$('del').textContent='もう一度押すと削除';return}state.items=state.items.filter(i=>i.id!==editing);save();$('edit').close();render()};
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+$('edit').addEventListener('close',()=>stopScan());
+
+/* 書籍検索 */
+const half=s=>String(s).normalize('NFKC');
+function splitTitle(t){const s=half(t).trim();const m=s.match(/^(.*?)\s*(?:\(\s*(\d{1,3})\s*\)|第?\s*(\d{1,3})\s*巻|\s(\d{1,3}))(?=\s|$|\()/);return m?{title:m[1].trim(),latest:+(m[2]||m[3]||m[4])}:{title:s,latest:0}}
+function parseDate(s){const m=half(s||'').match(/(\d{4})[年\-\/.]?\s*(\d{1,2})(?:[月\-\/.]?\s*(\d{1,2}))?/)||[];if(!m[1])return{date:'',approx:false};
+const t=String(s),d=m[3]?+m[3]:t.includes('中旬')?11:t.includes('下旬')?21:1;return{date:`${m[1]}-${pad(+m[2])}-${pad(d)}`,approx:!m[3]||/旬|頃|以降/.test(t)}}
+async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()}
+async function rakuten(p){const q=new URLSearchParams({applicationId:state.app,accessKey:state.key,format:'json',formatVersion:'2',booksGenreId:'001001',outOfStockFlag:'1',sort:'-releaseDate',hits:'30',...p});
+const j=await getJSON('https://openapi.rakuten.co.jp/services/api/BooksBook/Search/20170404?'+q);
+return(j.Items||j.items||[]).map(i=>i.Item||i).map(i=>({...splitTitle(i.title),...parseDate(i.salesDate),kana:splitTitle(i.titleKana||'').title,author:i.author,publisher:i.publisherName,price:i.itemPrice,isbn:i.isbn,cover:i.largeImageUrl}))}
+async function google(q){const j=await getJSON('https://www.googleapis.com/books/v1/volumes?maxResults=20&country=JP&q='+encodeURIComponent(q));
+return(j.items||[]).map(({volumeInfo:v,saleInfo:s})=>({...splitTitle(v.title+(v.subtitle?' '+v.subtitle:'')),...parseDate(v.publishedDate),author:(v.authors||[]).join('・'),publisher:v.publisher,price:s?.listPrice?.currencyCode==='JPY'?s.listPrice.amount:0,cover:(v.imageLinks?.thumbnail||'').replace(/^http:/,'https:')}))}
+async function byIsbn(isbn){
+if(state.app&&state.key){try{const r=await rakuten({isbn});if(r.length)return r}catch(e){}}
+let ob;try{ob=(await getJSON('https://api.openbd.jp/v1/get?isbn='+isbn))[0]?.summary}catch(e){}
+if(ob){const t=splitTitle(ob.title);return[{...t,latest:t.latest||+half(ob.volume||'')||0,...parseDate(ob.pubdate),author:ob.author,publisher:ob.publisher,cover:ob.cover,isbn}]}
+return(await google('isbn:'+isbn)).map(x=>({...x,isbn}))}
+let hits=[];
+async function search(){const t=$('term').value.trim();if(!t)return;const isbn=half(t).replace(/[-\s]/g,'');
+if(PREVIEW){$('hits').innerHTML='<div class="sub">お試し版では検索できません。下の欄に入力してください。</div>';$('f_title').value=t;return}
+$('hits').innerHTML='<div class="sub">検索しています…</div>';
+try{hits=/^97[89]\d{10}$/.test(isbn)?await byIsbn(isbn):state.app&&state.key?await rakuten({title:t}):await google('intitle:'+t);
+$('hits').innerHTML=hits.length?hits.slice(0,10).map((h,i)=>`<button type="button" class="hit" data-i="${i}">${/^https:/.test(h.cover)?`<img src="${esc(h.cover)}" alt="">`:''}<span><b>${esc(h.title)} ${h.latest?h.latest+'巻':''}</b><br><span class="sub">${esc(h.date||'発売日不明')}・${esc(h.publisher)}</span></span></button>`).join(''):'<div class="sub">見つかりませんでした。下の欄に手入力してください。</div>'}
+catch(e){$('hits').innerHTML=`<div class="sub">検索できませんでした（${esc(e.message)}）。通信状況と、設定のAPIキー・許可サイトを確認してください。</div>`}}
+$('search').onclick=search;$('term').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();search()}};
+$('hits').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const h=hits[b.dataset.i];
+F.concat('cover','isbn','approx').forEach(k=>{if(k!=='owned'&&k!=='notify'&&h[k]!==undefined&&h[k]!==''&&h[k]!==0)draft[k]=h[k];if(k!=='owned'&&$('f_'+k)&&k in h&&h[k])$('f_'+k).value=h[k]});$('f_approx').checked=!!h.approx;$('hits').innerHTML='<div class="sub">下の欄に入力しました。確認して保存してください。</div>'};
+
+/* 新刊情報の一括更新 */
+const norm=s=>half(s).replace(/\s/g,'').toLowerCase();
+$('refresh').onclick=async()=>{if(PREVIEW)return toast('お試し版では使えません');if(!state.app||!state.key)return toast('先にAPIキーを入力してください');
+const b=$('refresh');b.disabled=true;let up=0,ng=0;const list=state.items.filter(x=>!x.done&&!x.sample);
+for(const[i,x]of list.entries()){b.textContent=`確認中 ${i+1}/${list.length}`;
+try{const r=(await rakuten({title:x.title})).filter(h=>norm(h.title)===norm(x.title)&&h.latest>=x.latest).sort((a,b)=>b.latest-a.latest)[0];
+if(r&&(r.latest>x.latest||(r.date&&r.date!==x.date))){Object.assign(x,clean({...x,latest:r.latest,date:r.date||x.date,approx:r.approx,price:r.price||x.price,cover:r.cover||x.cover,isbn:r.isbn||x.isbn}));up++}}catch(e){ng++}
+await new Promise(r=>setTimeout(r,1100))}
+b.disabled=false;b.textContent='全作品の新刊情報を更新する';save();render();toast(`${up}件を更新しました`+(ng?`（${ng}件は取得失敗）`:''))};
+
+/* バーコード */
+let stream=null,controls=null,session=0;
+function stopScan(){session++;controls?.stop();controls=null;stream?.getTracks().forEach(t=>t.stop());stream=null;$('video').hidden=true}
+function found(code){if(!/^97[89]\d{10}$/.test(code))return false;stopScan();$('term').value=code;search();return true}
+$('scan').onclick=async()=>{if(PREVIEW)return toast('お試し版ではカメラを使えません');stopScan();const mine=session,v=$('video');
+try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});if(mine!==session){s.getTracks().forEach(t=>t.stop());return}
+stream=s;v.hidden=false;v.srcObject=s;await v.play();toast('978で始まる上のバーコードを映してください');
+if('BarcodeDetector'in window){const d=new BarcodeDetector({formats:['ean_13']});const loop=async()=>{if(mine!==session)return;try{for(const c of await d.detect(v))if(found(c.rawValue))return}catch(e){}setTimeout(loop,250)};loop()}
+else{if(!window.ZXingBrowser)await new Promise((ok,no)=>{const e=document.createElement('script');e.src='https://unpkg.com/@zxing/browser@0.1.5/umd/zxing-browser.min.js';e.onload=ok;e.onerror=no;document.head.append(e)});
+if(mine!==session)return;const c=await new ZXingBrowser.BrowserMultiFormatReader().decodeFromStream(s,v,r=>{if(r&&mine===session)found(r.getText())});if(mine!==session)c.stop();else controls=c}}
+catch(e){stopScan();toast('カメラを起動できませんでした。ISBNを入力して検索してください。')}};
+
+/* 書き出し・読み込み */
+async function output(name,text,type){if(PREVIEW){const d=$('dump');d.hidden=false;d.value=text;d.select();return toast('お試し版のため、内容を下に表示しました')}
+const file=new File([text],name,{type});
+if(/iPhone|iPad|Android/.test(navigator.userAgent)&&navigator.canShare?.({files:[file]})){try{return await navigator.share({files:[file]})}catch(e){if(e.name==='AbortError')return}}
+const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+function makeIcs(){const t=s=>String(s).replace(/\\/g,'\\\\').replace(/([,;])/g,'\\$1').replace(/\r?\n/g,' ');
+const stamp=new Date().toISOString().replace(/[-:]|\.\d+/g,'');
+const next=s=>{const d=new Date(s+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10).replace(/-/g,'')};
+const fold=l=>{let out='',n=0;for(const c of l){const b=new TextEncoder().encode(c).length;if(n+b>73){out+='\r\n ';n=1}out+=c;n+=b}return out};
+const ev=state.items.filter(x=>!x.sample&&x.date&&days(x.date)>=0).flatMap(x=>{const al={7:'-P6DT15H',1:'-PT15H','0':'PT9H'}[x.notify],name=t(`【新刊】${x.title} ${x.latest}巻`+(x.approx?'（日付は目安）':''));
+return['BEGIN:VEVENT',`UID:${x.id}-${x.latest}@manga-cho`,`DTSTAMP:${stamp}`,`DTSTART;VALUE=DATE:${x.date.replace(/-/g,'')}`,`DTEND;VALUE=DATE:${next(x.date)}`,`SUMMARY:${name}`,...(al?['BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${name}`,`TRIGGER:${al}`,'END:VALARM']:[]),'END:VEVENT']});
+return ev.length?['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//manga-cho//JA',...ev,'END:VCALENDAR'].map(fold).join('\r\n')+'\r\n':''}
+$('ics').onclick=()=>{const s=makeIcs();s?output('manga-release.ics',s,'text/calendar'):toast('書き出せる発売予定がありません（サンプルは対象外）')};
+$('export').onclick=()=>output('manga-backup.json',JSON.stringify({version:1,budget:state.budget,items:state.items},null,2),'application/json');
+$('importBtn').onclick=()=>$('import').click();
+$('import').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+try{const j=JSON.parse(await f.text());if(!Array.isArray(j.items))throw 0;const items=j.items.map(clean);
+const map=new Map(state.items.filter(x=>!x.sample).map(x=>[x.id,x]));items.forEach(x=>map.set(x.id,x));state.items=[...map.values()];if('budget'in j)state.budget=num(j.budget);save();$('s_budget').value=state.budget;render();toast(`${items.length}件を読み込みました`)}catch(err){toast('読み込めませんでした。このアプリで書き出したJSONを選んでください。')}};
+$('menu').onclick=()=>{$('s_budget').value=state.budget;$('s_app').value=state.app;$('s_key').value=state.key;$('dump').hidden=true;$('settings').showModal()};
+$('s_budget').oninput=e=>{state.budget=num(e.target.value);save();render()};
+$('s_app').oninput=e=>{state.app=e.target.value.trim();save()};$('s_key').oninput=e=>{state.key=e.target.value.trim();save()};
+$('preview').hidden=!PREVIEW;
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+render();
+if(!PREVIEW&&'serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+window.__test={splitTitle,parseDate,makeIcs};
+})();
+</script>
+</body>
+</html>
