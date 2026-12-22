@@ -54,6 +54,8 @@ dialog::backdrop{background:rgba(10,10,30,.55)}
 dialog form,dialog .col{display:flex;flex-direction:column;gap:10px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .hit{display:flex;gap:10px;text-align:left;border-radius:12px;width:100%}.hit img{width:40px;height:58px;object-fit:cover}
+.search-help{background:var(--indigobg);border-radius:10px;padding:9px 11px}
+.hit .meta{line-height:1.5;overflow-wrap:anywhere}
 video{width:100%;border-radius:12px;background:#000}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(76px + env(safe-area-inset-bottom,0px));margin:auto;max-width:420px;background:var(--fg);color:var(--bg);border-radius:12px;padding:10px 14px;text-align:center;z-index:20}
 </style>
@@ -76,8 +78,10 @@ video{width:100%;border-radius:12px;background:#000}
 
 <dialog id="edit"><div class="col">
 <div class="row"><h2 class="grow" id="editTitle">作品を追加</h2><button type="button" data-close>閉じる</button></div>
-<div class="row"><input class="grow" id="term" placeholder="タイトル または ISBN" aria-label="タイトルまたはISBN"><button type="button" class="primary" id="search">検索</button></div>
-<div class="row"><button type="button" id="scan">バーコードを読み取る</button></div>
+<div class="search-help sub">作品名の一部、ISBN-10／13桁、またはバーコードで検索できます。候補を選ぶと入力欄に反映されます。</div>
+<div class="row"><input class="grow" id="term" placeholder="例：葬送のフリーレン / 978…" aria-label="作品名またはISBN"><button type="button" class="primary" id="search">書籍を検索</button></div>
+<div class="row"><button type="button" id="scan">カメラでISBNを読み取る</button><button type="button" id="clearTerm">入力を消す</button></div>
+<div id="searchStatus" class="sub" role="status" aria-live="polite"></div>
 <video id="video" playsinline muted hidden></video>
 <div id="hits" class="col"></div>
 <form id="form">
@@ -174,7 +178,7 @@ $('clearSample').onclick=()=>{state.items=state.items.filter(x=>!x.sample);save(
 $('theme').onclick=()=>{const dark=state.theme?state.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches;state.theme=dark?'light':'dark';save();render()};
 const F=['title','kana','author','publisher','owned','latest','date','price','notify'],C=['approx','want','done'];
 function fill(x){F.forEach(k=>$('f_'+k).value=x[k]??'');C.forEach(k=>$('f_'+k).checked=!!x[k])}
-function openEdit(x){editing=x?x.id:null;draft=x?{...x}:{owned:0,latest:1,notify:'0'};$('editTitle').textContent=x?'作品を編集':'作品を追加';$('del').hidden=!x;$('del').textContent='削除';$('hits').innerHTML='';$('term').value='';fill(draft);$('edit').showModal()}
+function openEdit(x){editing=x?x.id:null;draft=x?{...x}:{owned:0,latest:1,notify:'0'};$('editTitle').textContent=x?'作品を編集':'作品を追加';$('del').hidden=!x;$('del').textContent='削除';$('hits').innerHTML='';$('term').value='';$('searchStatus').textContent='';fill(draft);$('edit').showModal()}
 $('add').onclick=()=>openEdit(null);
 $('form').onsubmit=e=>{e.preventDefault();F.forEach(k=>draft[k]=$('f_'+k).value.trim());C.forEach(k=>draft[k]=$('f_'+k).checked);draft.sample=false;
 const x=clean(draft);if(editing)state.items=state.items.map(i=>i.id===editing?{...x,id:editing}:i);else state.items.push(x);
@@ -188,27 +192,35 @@ const half=s=>String(s).normalize('NFKC');
 function splitTitle(t){const s=half(t).trim();const m=s.match(/^(.*?)\s*(?:\(\s*(\d{1,3})\s*\)|第?\s*(\d{1,3})\s*巻|\s(\d{1,3}))(?=\s|$|\()/);return m?{title:m[1].trim(),latest:+(m[2]||m[3]||m[4])}:{title:s,latest:0}}
 function parseDate(s){const m=half(s||'').match(/(\d{4})[年\-\/.]?\s*(\d{1,2})(?:[月\-\/.]?\s*(\d{1,2}))?/)||[];if(!m[1])return{date:'',approx:false};
 const t=String(s),d=m[3]?+m[3]:t.includes('中旬')?11:t.includes('下旬')?21:1;return{date:`${m[1]}-${pad(+m[2])}-${pad(d)}`,approx:!m[3]||/旬|頃|以降/.test(t)}}
+function isbn13(raw){const s=half(raw).toUpperCase().replace(/^ISBN(?:-1[03])?[:：]?\s*/,'').replace(/[-\s]/g,'');if(/^97[89]\d{10}$/.test(s))return s;if(!/^\d{9}[\dX]$/.test(s))return'';const sum10=[...s].reduce((a,c,i)=>a+(c==='X'?10:+c)*(10-i),0);if(sum10%11)return'';const base='978'+s.slice(0,9);let sum=0;for(let i=0;i<12;i++)sum+=Number(base[i])*(i%2?3:1);return base+(10-sum%10)%10}
 async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()}
 async function rakuten(p){const q=new URLSearchParams({applicationId:state.app,accessKey:state.key,format:'json',formatVersion:'2',booksGenreId:'001001',outOfStockFlag:'1',sort:'-releaseDate',hits:'30',...p});
 const j=await getJSON('https://openapi.rakuten.co.jp/services/api/BooksBook/Search/20170404?'+q);
 return(j.Items||j.items||[]).map(i=>i.Item||i).map(i=>({...splitTitle(i.title),...parseDate(i.salesDate),kana:splitTitle(i.titleKana||'').title,author:i.author,publisher:i.publisherName,price:i.itemPrice,isbn:i.isbn,cover:i.largeImageUrl}))}
 async function google(q){const j=await getJSON('https://www.googleapis.com/books/v1/volumes?maxResults=20&country=JP&q='+encodeURIComponent(q));
-return(j.items||[]).map(({volumeInfo:v,saleInfo:s})=>({...splitTitle(v.title+(v.subtitle?' '+v.subtitle:'')),...parseDate(v.publishedDate),author:(v.authors||[]).join('・'),publisher:v.publisher,price:s?.listPrice?.currencyCode==='JPY'?s.listPrice.amount:0,cover:(v.imageLinks?.thumbnail||'').replace(/^http:/,'https:')}))}
+return(j.items||[]).map(({volumeInfo:v,saleInfo:s})=>({...splitTitle(v.title+(v.subtitle?' '+v.subtitle:'')),...parseDate(v.publishedDate),author:(v.authors||[]).join('・'),publisher:v.publisher,isbn:v.industryIdentifiers?.find(x=>x.type==='ISBN_13')?.identifier||v.industryIdentifiers?.find(x=>x.type==='ISBN_10')?.identifier||'',price:s?.listPrice?.currencyCode==='JPY'?s.listPrice.amount:0,cover:(v.imageLinks?.thumbnail||'').replace(/^http:/,'https:')}))}
+let hits=[],searchSource='';
 async function byIsbn(isbn){
-if(state.app&&state.key){try{const r=await rakuten({isbn});if(r.length)return r}catch(e){}}
+if(state.app&&state.key){try{const r=await rakuten({isbn});if(r.length){searchSource='楽天ブックス';return r}}catch(e){}}
 let ob;try{ob=(await getJSON('https://api.openbd.jp/v1/get?isbn='+isbn))[0]?.summary}catch(e){}
-if(ob){const t=splitTitle(ob.title);return[{...t,latest:t.latest||+half(ob.volume||'')||0,...parseDate(ob.pubdate),author:ob.author,publisher:ob.publisher,cover:ob.cover,isbn}]}
-return(await google('isbn:'+isbn)).map(x=>({...x,isbn}))}
-let hits=[];
-async function search(){const t=$('term').value.trim();if(!t)return;const isbn=half(t).replace(/[-\s]/g,'');
-if(PREVIEW){$('hits').innerHTML='<div class="sub">お試し版では検索できません。下の欄に入力してください。</div>';$('f_title').value=t;return}
-$('hits').innerHTML='<div class="sub">検索しています…</div>';
-try{hits=/^97[89]\d{10}$/.test(isbn)?await byIsbn(isbn):state.app&&state.key?await rakuten({title:t}):await google('intitle:'+t);
-$('hits').innerHTML=hits.length?hits.slice(0,10).map((h,i)=>`<button type="button" class="hit" data-i="${i}">${/^https:/.test(h.cover)?`<img src="${esc(h.cover)}" alt="">`:''}<span><b>${esc(h.title)} ${h.latest?h.latest+'巻':''}</b><br><span class="sub">${esc(h.date||'発売日不明')}・${esc(h.publisher)}</span></span></button>`).join(''):'<div class="sub">見つかりませんでした。下の欄に手入力してください。</div>'}
-catch(e){$('hits').innerHTML=`<div class="sub">検索できませんでした（${esc(e.message)}）。通信状況と、設定のAPIキー・許可サイトを確認してください。</div>`}}
+if(ob){searchSource='OpenBD';const t=splitTitle(ob.title);return[{...t,latest:t.latest||+half(ob.volume||'')||0,...parseDate(ob.pubdate),author:ob.author,publisher:ob.publisher,cover:ob.cover,isbn}]}
+searchSource='Google Books';return(await google('isbn:'+isbn)).map(x=>({...x,isbn}))}
+async function search(){const t=$('term').value.trim();if(!t){$('searchStatus').textContent='作品名またはISBNを入力してください。';$('term').focus();return}
+if(PREVIEW){$('searchStatus').textContent='お試し版では検索できません。下の欄に直接入力してください。';$('f_title').value=t;return}
+const button=$('search');button.disabled=true;button.textContent='検索中…';$('searchStatus').textContent='検索しています…';$('hits').innerHTML='';
+try{const isbn=isbn13(t);hits=[];searchSource='';let lastError=null;
+if(isbn)hits=await byIsbn(isbn);
+else{if(state.app&&state.key){try{hits=await rakuten({title:t});if(hits.length)searchSource='楽天ブックス'}catch(e){lastError=e}}
+if(!hits.length){for(const q of ['intitle:'+t,t]){try{hits=await google(q);if(hits.length){searchSource='Google Books';break}}catch(e){lastError=e}}}}
+if(!hits.length&&lastError)throw lastError;
+$('searchStatus').textContent=hits.length?`${searchSource}から${Math.min(hits.length,10)}件の候補が見つかりました。正しい巻を選んでください。`:'見つかりませんでした。タイトルを短くするか、ISBN／バーコードをお試しください。';
+$('hits').innerHTML=hits.slice(0,10).map((h,i)=>{const meta=[h.author,h.publisher,h.isbn?'ISBN '+h.isbn:''].filter(Boolean).map(esc).join(' ・ ');return`<button type="button" class="hit" data-i="${i}">${/^https:/.test(h.cover)?`<img src="${esc(h.cover)}" alt="">`:''}<span class="meta"><b>${esc(h.title)} ${h.latest?h.latest+'巻':''}</b><br><span class="sub">${esc(h.date||'発売日不明')}${meta?' ・ '+meta:''}</span></span></button>`}).join('')}
+catch(e){$('searchStatus').textContent='検索できませんでした。通信状況を確認するか、作品名を変えて再検索してください。';$('hits').innerHTML=`<div class="sub">${esc(e.message)}</div>`}
+finally{button.disabled=false;button.textContent='書籍を検索'}}
 $('search').onclick=search;$('term').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();search()}};
+$('clearTerm').onclick=()=>{$('term').value='';$('hits').innerHTML='';$('searchStatus').textContent='';$('term').focus()};
 $('hits').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const h=hits[b.dataset.i];
-F.concat('cover','isbn','approx').forEach(k=>{if(k!=='owned'&&k!=='notify'&&h[k]!==undefined&&h[k]!==''&&h[k]!==0)draft[k]=h[k];if(k!=='owned'&&$('f_'+k)&&k in h&&h[k])$('f_'+k).value=h[k]});$('f_approx').checked=!!h.approx;$('hits').innerHTML='<div class="sub">下の欄に入力しました。確認して保存してください。</div>'};
+F.concat('cover','isbn','approx').forEach(k=>{if(k!=='owned'&&k!=='notify'&&h[k]!==undefined&&h[k]!==''&&h[k]!==0)draft[k]=h[k];if(k!=='owned'&&$('f_'+k)&&k in h&&h[k])$('f_'+k).value=h[k]});$('f_approx').checked=!!h.approx;$('searchStatus').textContent='候補を入力欄に反映しました。内容を確認して保存してください。';$('hits').innerHTML=''};
 
 /* 新刊情報の一括更新 */
 const norm=s=>half(s).replace(/\s/g,'').toLowerCase();
@@ -226,7 +238,7 @@ function stopScan(){session++;controls?.stop();controls=null;stream?.getTracks()
 function found(code){if(!/^97[89]\d{10}$/.test(code))return false;stopScan();$('term').value=code;search();return true}
 $('scan').onclick=async()=>{if(PREVIEW)return toast('お試し版ではカメラを使えません');stopScan();const mine=session,v=$('video');
 try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});if(mine!==session){s.getTracks().forEach(t=>t.stop());return}
-stream=s;v.hidden=false;v.srcObject=s;await v.play();toast('978で始まる上のバーコードを映してください');
+stream=s;v.hidden=false;v.srcObject=s;await v.play();toast('978／979で始まるISBNバーコードを映してください');
 if('BarcodeDetector'in window){const d=new BarcodeDetector({formats:['ean_13']});const loop=async()=>{if(mine!==session)return;try{for(const c of await d.detect(v))if(found(c.rawValue))return}catch(e){}setTimeout(loop,250)};loop()}
 else{if(!window.ZXingBrowser)await new Promise((ok,no)=>{const e=document.createElement('script');e.src='https://unpkg.com/@zxing/browser@0.1.5/umd/zxing-browser.min.js';e.onload=ok;e.onerror=no;document.head.append(e)});
 if(mine!==session)return;const c=await new ZXingBrowser.BrowserMultiFormatReader().decodeFromStream(s,v,r=>{if(r&&mine===session)found(r.getText())});if(mine!==session)c.stop();else controls=c}}
@@ -257,7 +269,7 @@ $('preview').hidden=!PREVIEW;
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
 render();
 if(!PREVIEW&&'serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
-window.__test={splitTitle,parseDate,makeIcs};
+window.__test={splitTitle,parseDate,isbn13,makeIcs};
 })();
 </script>
 </body>
